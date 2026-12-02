@@ -18,6 +18,7 @@ import CaseDebriefModal, { type DocketDebrief, type MissedCase } from '@/compone
 import ResetCaseDialog from '@/components/shared/ResetCaseDialog'
 import LessonManual, { type NodeLesson } from '@/components/logic-thread/LessonManual'
 import LogicThreadTutorial, { hasSeenLogicThreadTutorial } from '@/components/logic-thread/LogicThreadTutorial'
+import type { CritEmotion } from '@/components/brand/InspectorCrit'
 import CritRemark, { type Remark, type RemarkKind } from '@/components/logic-thread/CritRemark'
 import { creditLost, withLateSolves, mergeServerAttempts, LATE_SOLVE_REMARK } from '@/lib/attemptCredit'
 import CreditLostNotice from '@/components/shared/CreditLostNotice'
@@ -327,6 +328,7 @@ export default function LogicThreadPage() {
   const [manualOpen, setManualOpen] = useState(false)
   const [fitScale,   setFitScale]   = useState(1)
   const fitRef = useRef<HTMLDivElement>(null)
+  const [critRoom, setCritRoom] = useState<number | undefined>(undefined)   // free px between Crit's column and the dossier
 
   // Freeform card dragging: dragged cards keep their own board position (keyed by block id)
   const [cardPos,    setCardPos]    = useState<Record<string, { x: number; y: number }>>({})
@@ -483,7 +485,7 @@ export default function LogicThreadPage() {
   }, [phase, nodeId])
 
   // Inspector Crit speaks from the lower-left corner: remarks fade on their own, hints stay until dismissed
-  const say = useCallback((text: string, kind: RemarkKind = 'remark') => setRemark({ id: Date.now(), text, kind }), [])
+  const say = useCallback((text: string, kind: RemarkKind = 'remark', mood?: CritEmotion) => setRemark({ id: Date.now(), text, kind, mood }), [])
 
   // Sidebar lightbulb: Crit's opening guidance for this case (free; never touches the hint counter)
   const fetchHint = useCallback(() => {
@@ -550,7 +552,7 @@ export default function LogicThreadPage() {
     const idx = chain.indexOf(blockId)
     const nextChain = idx !== -1 ? chain.slice(0, idx) : [...chain, blockId]
     setChain(nextChain)
-    if (idx === -1 && nextChain.length === blocks.length) say(pick(CHAIN_DONE_REMARKS))
+    if (idx === -1 && nextChain.length === blocks.length) say(pick(CHAIN_DONE_REMARKS), 'remark', 'curious')
   }
 
   // Attempts left on the active case (wrongCount resets to 0 whenever a case loads)
@@ -692,7 +694,7 @@ export default function LogicThreadPage() {
       if (newWrongs >= 3) {
         fetchHint()
       } else {
-        say(pick(RETRY_REMARKS))
+        say(pick(RETRY_REMARKS), 'remark', 'sad')
       }
       setTimeout(() => setSubmitState('idle'), 1400)
       return
@@ -706,7 +708,7 @@ export default function LogicThreadPage() {
     setPendingQueue([...pendingQueueRef.current])
 
     playRightAnswerSound()
-    say(creditLost(wrongCount) ? LATE_SOLVE_REMARK : pick(CORRECT_REMARKS))
+    say(creditLost(wrongCount) ? LATE_SOLVE_REMARK : pick(CORRECT_REMARKS), 'remark', 'celebration')
     setSubmitState('correct')
 
     // Only attempts 1-3 earn credit; a later solve still advances but stays marked incorrect
@@ -838,6 +840,8 @@ export default function LogicThreadPage() {
       const maxW = Math.min(window.innerWidth * 0.92, window.innerWidth - 2 * SIDE_GUTTER)   // w-[92vw]
       const s = Math.min(1, maxW / el.offsetWidth, (window.innerHeight - 28) / el.offsetHeight)
       setFitScale(s > 0 ? s : 1)
+      // Dossier is centred, so its scaled left edge tells how wide Crit's hint card may be (left 66px + 14px gap)
+      setCritRoom(Math.max(170, Math.floor((window.innerWidth - el.offsetWidth * (s > 0 ? s : 1)) / 2 - 66 - 14)))
     }
     const ro = new ResizeObserver(fit)
     ro.observe(el)
@@ -1180,6 +1184,8 @@ export default function LogicThreadPage() {
 
       {!debrief && (
         <CritRemark
+          layout="portrait"
+          room={critRoom}
           remark={showHintDrawer ? caseHints.remark : remark}
           onDismiss={() => { caseHints.close(); setRemark(null) }}
           onAskMore={sessionId ? handleAskSocraticAdvice : undefined}

@@ -285,7 +285,7 @@ function CritSays({ children }: { children: React.ReactNode }) {
   return (
     <div className={styles.crit}>
       <div className={styles.critAvatar}>
-        <InspectorCrit height={64} />
+        <InspectorCrit height={64} emotion="curious" />
         <span className={styles.critName}>INSPECTOR CRIT</span>
       </div>
       <p className={styles.critBubble}>{children}</p>
