@@ -11,6 +11,7 @@ import type { MissedCase } from '@/components/logic-thread/CaseDebriefModal'
 
 export const CREDIT_ATTEMPTS = 3
 export const CREDIT_LOST_NOTICE = '3 ATTEMPTS EXCEEDED — MARKED INCORRECT IN STATS // KEEP TRYING TO SOLVE & CONTINUE'
+export const CORRECT_REMARKS = ['Good job!', 'Well done, Cadet!', 'Sharp deduction!', 'Textbook detective work!', 'Case cracked — nicely done!']
 export const LATE_SOLVE_REMARK =
   'Solved, Cadet. It took more than 3 attempts, so this case counts as incorrect in your stats. On to the next one.'
 

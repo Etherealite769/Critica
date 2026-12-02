@@ -17,8 +17,9 @@ import CaseLessonScreen from '@/components/shared/CaseLessonScreen'
 import { notifyProgressionUpdated } from '@/lib/realtime-sync'
 import { playRightAnswerSound, playWrongSound, playVictorySound } from '@/lib/sound-effects'
 import { MODULE_TITLES } from '@/lib/modules'
+import type { CritEmotion } from '@/components/brand/InspectorCrit'
 import CritRemark, { type Remark, type RemarkKind } from '@/components/logic-thread/CritRemark'
-import { creditLost, solvedCaseResult, withLateSolves, mergeServerAttempts, LATE_SOLVE_REMARK } from '@/lib/attemptCredit'
+import { creditLost, solvedCaseResult, withLateSolves, mergeServerAttempts, LATE_SOLVE_REMARK, CORRECT_REMARKS } from '@/lib/attemptCredit'
 import CreditLostNotice from '@/components/shared/CreditLostNotice'
 import { useCaseHints } from '@/components/logic-thread/useCaseHints'
 import HintCounter, { hintTabLabel, hintTabTitle } from '@/components/logic-thread/HintCounter'
@@ -359,11 +360,12 @@ export default function SnapInGapPage() {
   const [confirmReset, setConfirmReset] = useState(false)
   const [missedCases,     setMissedCases]     = useState<MissedCase[]>([])
   // Inspector Crit speaks from the lower-left corner: remarks fade, hints / feedback stay until dismissed
-  const say = useCallback((text: string, kind: RemarkKind = 'remark') => setRemark({ id: Date.now(), text, kind }), [])
+  const say = useCallback((text: string, kind: RemarkKind = 'remark', mood?: CritEmotion) => setRemark({ id: Date.now(), text, kind, mood }), [])
 
   // dossier scaled to fit the 100vh viewport
   const [fitScale, setFitScale] = useState(1)
   const fitRef = useRef<HTMLDivElement>(null)
+  const [critRoom, setCritRoom] = useState<number | undefined>(undefined)   // free px between Crit's column and the dossier
 
 
   // session state
@@ -706,7 +708,7 @@ export default function SnapInGapPage() {
     if (nextWrongs >= 3) {
       fetchHint()
     } else {
-      say(pick(RETRY_REMARKS))
+      say(pick(RETRY_REMARKS), 'remark', 'sad')
     }
   }
 
@@ -721,6 +723,7 @@ export default function SnapInGapPage() {
     const placeCorrectTile = () => {
       playRightAnswerSound()
       setTileState('correct')
+      say(pick(CORRECT_REMARKS), 'remark', 'celebration')   // Crit cheers as soon as the right tile lands, before the case is submitted
       setBoard(prev => ({ ...prev, [pair.pair_id]: tile }))
       setLocked(prev => [...prev, pair.pair_id])
       setTimeout(() => {
@@ -848,6 +851,8 @@ export default function SnapInGapPage() {
       const maxW = Math.min(window.innerWidth * 0.92, window.innerWidth - 2 * SIDE_GUTTER)   // w-[92vw]
       const s = Math.min(1, maxW / el.offsetWidth, (window.innerHeight - 28) / el.offsetHeight)
       setFitScale(s > 0 ? s : 1)
+      // Dossier is centred, so its scaled left edge tells how wide Crit's hint card may be (left 66px + 14px gap)
+      setCritRoom(Math.max(170, Math.floor((window.innerWidth - el.offsetWidth * (s > 0 ? s : 1)) / 2 - 66 - 14)))
     }
     const ro = new ResizeObserver(fit)
     ro.observe(el)
@@ -880,6 +885,7 @@ export default function SnapInGapPage() {
         // Only attempts 1-3 earn credit; a later solve still advances but stays marked incorrect
         const currentCaseRes: CaseResult = solvedCaseResult(questionIndex + 1, wrongs, currentHints)
         if (currentCaseRes.solvedLate) say(LATE_SOLVE_REMARK)
+        else say(pick(CORRECT_REMARKS), 'remark', 'celebration')
         const updatedCases = [...sessionResults.filter(r => r.caseNumber !== questionIndex + 1), currentCaseRes]
         setSessionResults(updatedCases)
 
@@ -978,6 +984,7 @@ export default function SnapInGapPage() {
         // Only attempts 1-3 earn credit; a later solve still advances but stays marked incorrect
         const currentCaseRes: CaseResult = solvedCaseResult(questionIndex + 1, wrongs, currentHints)
         if (currentCaseRes.solvedLate) say(LATE_SOLVE_REMARK)
+        else say(pick(CORRECT_REMARKS), 'remark', 'celebration')
         const updatedCases = [...sessionResults.filter(r => r.caseNumber !== questionIndex + 1), currentCaseRes]
         setSessionResults(updatedCases)
 
@@ -1417,6 +1424,8 @@ export default function SnapInGapPage() {
 
       {!debrief && (
         <CritRemark
+          layout="portrait"
+          room={critRoom}
           remark={showHintDrawer ? caseHints.remark : remark}
           onDismiss={() => { caseHints.close(); setRemark(null) }}
           onAskMore={sessionId ? handleAskSocraticAdvice : undefined}

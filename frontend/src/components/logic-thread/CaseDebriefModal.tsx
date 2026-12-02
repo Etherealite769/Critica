@@ -45,6 +45,7 @@ export default function CaseDebriefModal({ debrief, onRetry, onNext, onReport }:
   if (!debrief) return null
 
   const perfect = debrief.verdict === 'perfect'
+  const failedAll = debrief.total > 0 && debrief.solved === 0   // not one case cracked: Crit is not pleased
   const pct = Math.round((debrief.solved / Math.max(1, debrief.total)) * 100)
   const unexplained = debrief.total - debrief.solved - debrief.missed.length
 
@@ -73,7 +74,7 @@ export default function CaseDebriefModal({ debrief, onRetry, onNext, onReport }:
 
         <div className={styles.debriefBody}>
           <div className={styles.crit}>
-            <InspectorCrit height={100} />
+            <InspectorCrit height={100} emotion={perfect ? 'celebration' : failedAll ? 'angry' : 'explaining'} />
             <span className={styles.critName}>INSP. CRIT</span>
           </div>
 

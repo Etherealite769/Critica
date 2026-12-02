@@ -17,8 +17,9 @@ import NodeEvaluationReport, { type CaseResult } from '@/components/shared/NodeE
 import CaseLessonScreen from '@/components/shared/CaseLessonScreen'
 import { playRightAnswerSound, playWrongSound, playVictorySound } from '@/lib/sound-effects'
 import { MODULE_TITLES } from '@/lib/modules'
+import type { CritEmotion } from '@/components/brand/InspectorCrit'
 import CritRemark, { type Remark, type RemarkKind } from '@/components/logic-thread/CritRemark'
-import { creditLost, solvedCaseResult, withLateSolves, mergeServerAttempts, LATE_SOLVE_REMARK } from '@/lib/attemptCredit'
+import { creditLost, solvedCaseResult, withLateSolves, mergeServerAttempts, LATE_SOLVE_REMARK, CORRECT_REMARKS } from '@/lib/attemptCredit'
 import CreditLostNotice from '@/components/shared/CreditLostNotice'
 import { useCaseHints } from '@/components/logic-thread/useCaseHints'
 import HintCounter, { hintTabLabel, hintTabTitle } from '@/components/logic-thread/HintCounter'
@@ -211,7 +212,7 @@ export default function FactScannerPage() {
 
   // Hints and feedback are spoken by Inspector Crit's lower-left bubble
   const [remark,          setRemark]          = useState<Remark | null>(null)
-  const say = useCallback((text: string, kind: RemarkKind = 'remark') => setRemark({ id: Date.now(), text, kind }), [])
+  const say = useCallback((text: string, kind: RemarkKind = 'remark', mood?: CritEmotion) => setRemark({ id: Date.now(), text, kind, mood }), [])
 
   // Attempts: a wrong scan / report stays "disputed" until the next pick; the third reveals the flaws
   const [wrongs,    setWrongs]    = useState(0)
@@ -227,6 +228,7 @@ export default function FactScannerPage() {
   // Evidence board: dossier scaled to the viewport, draggable statement / evidence cards
   const [fitScale,   setFitScale]   = useState(1)
   const fitRef = useRef<HTMLDivElement>(null)
+  const [critRoom, setCritRoom] = useState<number | undefined>(undefined)   // free px between Crit's column and the dossier
   const [cardPos,    setCardPos]    = useState<Record<string, { x: number; y: number }>>({})
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const dragRef = useRef<{ id: string; startX: number; startY: number; originX: number; originY: number; w: number; h: number; moved: boolean } | null>(null)
@@ -542,7 +544,7 @@ export default function FactScannerPage() {
     if (nextWrongs >= 3) {
       fetchHint()
     } else {
-      say(pick(RETRY_REMARKS))
+      say(pick(RETRY_REMARKS), 'remark', 'sad')
     }
   }
 
@@ -559,7 +561,7 @@ export default function FactScannerPage() {
     setQuarantined(prev => [...prev, sentenceId])
     setFlawReasons(prev => ({ ...prev, [sentenceId]: reason }))
     setFlawsFound(f => f + 1); setSelected(null)
-    say(`Good catch, Cadet — that testimony doesn't hold. ${reason}`)
+    say(`Good catch, Cadet — that testimony doesn't hold. ${reason}`, 'remark', 'celebration')
   }
 
   // ── Scan and quarantine ───────────────────────────────────
@@ -615,6 +617,7 @@ export default function FactScannerPage() {
     // Only attempts 1-3 earn credit; a later solve still advances but stays marked incorrect
     const res: CaseResult = solvedCaseResult(caseNumber, wrongs, hintsUsed)
     if (res.solvedLate) say(LATE_SOLVE_REMARK)
+        else say(pick(CORRECT_REMARKS), 'remark', 'celebration')
     const updated = [...sessionResults.filter(r => r.caseNumber !== caseNumber), res]
     setSessionResults(updated)
     if (questionIndex + 1 < totalCases) playRightAnswerSound()
@@ -781,6 +784,8 @@ export default function FactScannerPage() {
       const maxW = Math.min(window.innerWidth * 0.92, window.innerWidth - 2 * SIDE_GUTTER)
       const s = Math.min(1, maxW / el.offsetWidth, (window.innerHeight - 28) / el.offsetHeight)
       setFitScale(s > 0 ? s : 1)
+      // Dossier is centred, so its scaled left edge tells how wide Crit's hint card may be (left 66px + 14px gap)
+      setCritRoom(Math.max(170, Math.floor((window.innerWidth - el.offsetWidth * (s > 0 ? s : 1)) / 2 - 66 - 14)))
     }
     const ro = new ResizeObserver(fit)
     ro.observe(el)
@@ -1208,6 +1213,8 @@ export default function FactScannerPage() {
 
       {!debrief && (
         <CritRemark
+          layout="portrait"
+          room={critRoom}
           remark={showHintDrawer ? caseHints.remark : remark}
           onDismiss={() => { caseHints.close(); setRemark(null) }}
           onAskMore={sessionId ? handleAskSocraticAdvice : undefined}

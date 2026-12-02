@@ -1,7 +1,7 @@
 'use client'
 
 import { Search, X } from 'lucide-react'
-import InspectorCrit from '@/components/brand/InspectorCrit'
+import InspectorCrit, { type CritEmotion } from '@/components/brand/InspectorCrit'
 import styles from './overlays.module.css'
 
 /**
@@ -19,6 +19,15 @@ const BADGES: Partial<Record<RemarkKind, string>> = {
   hintlog:  'UNLOCKED HINTS',
 }
 
+// Default pose per message kind; a remark can override it with `mood` (e.g. happy on a correct answer)
+const KIND_MOOD: Partial<Record<RemarkKind, CritEmotion>> = {
+  thinking: 'thinking',
+  hint:     'givinghint',
+  hintlog:  'givinghint',
+  explain:  'explaining',
+  feedback: 'angry',
+}
+
 const MAX_HINTS = 3   // mirrors MAX_HINTS_PER_QUESTION in useCaseHints
 
 export interface Remark {
@@ -26,6 +35,8 @@ export interface Remark {
   id: number
   text: string
   kind: RemarkKind
+  /** Crit's pose; falls back to the kind's default, then the neutral Crit. */
+  mood?: CritEmotion
   /** hintlog only: the guidance and hints already unlocked on this case, oldest first. */
   items?: { label: string; text: string }[]
 }
@@ -38,21 +49,29 @@ interface CritRemarkProps {
   asking?: boolean
   /** Hints left on the current case; at 0 "Dig deeper" gives way to the limit notice. */
   hintsRemaining?: number
+  /** 'portrait': a larger bare Crit with the hint card stacked under him; default is the small circle avatar. */
+  layout?: 'circle' | 'portrait'
+  /** portrait only: px of free space to Crit's right before the game UI starts; his card never grows past it. */
+  room?: number
 }
 
 /** Inspector Crit in the lower-left corner, speaking side remarks and Socratic guidance in a bubble. */
-export default function CritRemark({ remark, onDismiss, onAskMore, asking, hintsRemaining }: CritRemarkProps) {
+export default function CritRemark({ remark, onDismiss, onAskMore, asking, hintsRemaining, layout = 'circle', room }: CritRemarkProps) {
   const thinking = remark?.kind === 'thinking'
+  const mood = remark ? (remark.mood ?? KIND_MOOD[remark.kind]) : undefined
+  const celebrating = mood === 'celebration'
   const badge = remark ? BADGES[remark.kind] : undefined
   const guidance = badge !== undefined
   const counted = hintsRemaining !== undefined
   const spent = counted && hintsRemaining <= 0
 
   return (
-    <div className={`${styles.root} ${styles.remark}`} aria-live="polite">
+    <div className={`${styles.root} ${styles.remark} ${layout === 'portrait' ? styles.remarkPortrait : ''}`} aria-live="polite"
+      style={layout === 'portrait' && room !== undefined ? ({ '--crit-room': `${room}px` } as React.CSSProperties) : undefined}>
       <span className={styles.avatarWrap}>
-        <span className={`${styles.remarkAvatar} ${thinking ? styles.remarkAvatarThinking : ''}`}>
-          <InspectorCrit height={52} decorative />
+        {/* Keyed by remark id so every new cheer replays the sway */}
+        <span key={celebrating ? remark?.id : 'still'} className={`${styles.remarkAvatar} ${thinking ? styles.remarkAvatarThinking : ''} ${celebrating ? styles.remarkAvatarCheering : ''}`}>
+          <InspectorCrit height={layout === 'portrait' ? 168 : 52} emotion={mood} decorative />
         </span>
         {thinking && <span className={styles.thinkingLens} aria-hidden><Search size={13} /></span>}
       </span>

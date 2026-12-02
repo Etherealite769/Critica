@@ -493,7 +493,15 @@
 
 /* Wrapper so the lens badge can sit on the avatar's rim (the avatar clips its own overflow) */
 .avatarWrap { position: relative; display: inline-flex; }
+.remarkAvatarCheering { transform-origin: 50% 100%; animation: critCheer 0.9s ease-in-out 4; }   /* ~ the remark's lifetime, then settles */
 .remarkAvatarThinking { animation: critPonder 1.6s ease-in-out infinite; box-shadow: 0 0 0 3px rgba(139, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45); }
+
+@keyframes critCheer {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25%      { transform: rotate(-7deg) translateY(-6px); }
+  50%      { transform: rotate(0deg) translateY(0); }
+  75%      { transform: rotate(7deg) translateY(-6px); }
+}
 
 @keyframes critPonder {
   0%, 100% { transform: rotate(0deg); }
@@ -592,6 +600,32 @@
   border-top-color: #d9cfa8;
   border-bottom: 0;
 }
+
+/* ── Portrait layout: bare, larger Crit pinned lower-left, his hint card stacked above him
+   (anchored to the bottom, so Crit never moves when a hint appears or grows) ── */
+.remarkPortrait {
+  left: 66px;                  /* clear of the 52px side-tab strip */
+  flex-direction: column-reverse;   /* card above Crit */
+  align-items: flex-start;
+  gap: 8px;
+}
+.remarkPortrait .avatarWrap { display: block; }
+.remarkPortrait .remarkAvatar {
+  width: auto;
+  height: auto;
+  overflow: visible;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  opacity: 1;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+}
+.remarkPortrait .remarkAvatarThinking { box-shadow: none; }
+.remarkPortrait .thinkingLens { right: 2px; bottom: 8px; }
+.remarkPortrait .remarkBubble { margin-left: 0; max-width: min(240px, var(--crit-room, 240px)); }
+.remarkPortrait .remarkHint { width: min(320px, var(--crit-room, 320px)); max-width: none; }   /* stays clear of the game UI */
+.remarkPortrait .remarkBubble::before { left: 34px; }   /* arrow points down at Crit's head */
 
 /* ── Node 01 spotlight walkthrough ── */
 .tutorial { position: fixed; inset: 0; z-index: 300; overflow: hidden; }
@@ -710,6 +744,6 @@
   .backdrop, .debrief, .manual, .verdictStamp { animation: none; }
   .spotlight, .tutorialCard { transition: none; }
   .remarkBubble { animation-duration: 0.01s; animation-delay: 3.5s; }
-  .remarkHint, .thinkingIcon, .thinkingLens, .remarkAvatarThinking, .dots i { animation: none; }
+  .remarkHint, .thinkingIcon, .thinkingLens, .remarkAvatarThinking, .remarkAvatarCheering, .dots i { animation: none; }
   .dots i { opacity: 1; }
 }

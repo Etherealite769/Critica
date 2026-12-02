@@ -199,7 +199,7 @@
 .sideTabs {
   position: fixed;
   left: 0;
-  top: 50%;
+  top: calc(50% - 90px);   /* a little above centre, clear of Crit in the lower-left */
   transform: translateY(-50%);
   z-index: 100;
   display: flex;
